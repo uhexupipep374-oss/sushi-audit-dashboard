@@ -1,0 +1,48 @@
+# Система и IDE
+.vscode/
+.git/
+*.lock
+__pycache__/
+.env
+.DS_Store
+
+# Python
+*.py[cod]
+*$py.class
+venv/
+.venv/
+env/
+*.egg-info/
+
+# Зависимости
+kitchen_bot/
+node_modules/
+package-lock.json
+
+# Данные и сессии
+*.log
+.DS_Store
+.cache
+
+# Временные файлы
+.tmp/
+~*
+*.swp
+*.swo
+*~
+
+# Большие файлы данных
+*.zip
+*.tar
+*.gz
+
+# Исключаемые файлы
+credentials.json
+prorabotki-*.json
+raw_material_bot/
+crypto_*
+
+# Старые версии
+*_old.py
+*_backup.py
+_*_test.py

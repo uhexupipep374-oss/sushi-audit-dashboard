@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Аудит суши-станции — Дашборд</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f0f2f5; --card: #fff; --primary: #1a73e8; --danger: #ea4335;
+    --success: #34a853; --warning: #fbbc04; --text: #202124; --muted: #5f6368;
+    --border: #dadce0; --radius: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Roboto, Arial, sans-serif; background: var(--bg); color: var(--text); }
+
+  .header {
+    background: linear-gradient(135deg, #1a73e8 0%, #0d47a1 100%);
+    color: #fff; padding: 20px 24px; position: sticky; top: 0; z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,0,0,.15);
+  }
+  .header h1 { font-size: 20px; font-weight: 600; }
+  .header p { font-size: 12px; opacity: .8; margin-top: 2px; }
+
+  .tabs {
+    display: flex; gap: 0; background: var(--card); border-bottom: 1px solid var(--border);
+    position: sticky; top: 62px; z-index: 99;
+  }
+  .tab {
+    flex: 1; text-align: center; padding: 12px 8px; cursor: pointer;
+    font-size: 13px; font-weight: 500; color: var(--muted); border-bottom: 3px solid transparent;
+    transition: .2s;
+  }
+  .tab:hover { background: #f8f9fa; }
+  .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+  .container { max-width: 1200px; margin: 0 auto; padding: 16px; }
+  .page { display: none; } .page.active { display: block; }
+
+  .card {
+    background: var(--card); border-radius: var(--radius); padding: 16px;
+    margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08);
+  }
+  .card-title {
+    font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--muted);
+    letter-spacing: .5px; margin-bottom: 12px;
+  }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .grid4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 12px; }
+  @media (max-width: 700px) {
+    .grid2, .grid3, .grid4 { grid-template-columns: 1fr; }
+  }
+
+  .kpi { text-align: center; padding: 12px; }
+  .kpi-value { font-size: 28px; font-weight: 700; }
+  .kpi-label { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* Input form */
+  .form-group { margin-bottom: 10px; }
+  .form-group label { display: block; font-size: 12px; font-weight: 500; margin-bottom: 4px; color: var(--muted); }
+  .form-group input, .form-group textarea, .form-group select {
+    width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px;
+    font-size: 13px; font-family: inherit;
+  }
+  .form-group textarea { resize: vertical; min-height: 120px; font-family: 'Consolas', monospace; font-size: 12px; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 10px 20px;
+    border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 500;
+    transition: .15s;
+  }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: #1557b0; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-danger:hover { background: #c5221f; }
+  .btn-success { background: var(--success); color: #fff; }
+  .btn-success:hover { background: #2d8e47; }
+  .btn-outline {
+    background: transparent; color: var(--primary); border: 1px solid var(--border);
+  }
+  .btn-outline:hover { background: #e8f0fe; }
+
+  .btn-group { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+  /* Data table */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .data-table th {
+    text-align: left; padding: 8px 10px; background: #f8f9fa;
+    font-weight: 600; color: var(--muted); font-size: 11px; text-transform: uppercase;
+    border-bottom: 2px solid var(--border);
+  }
+  .data-table td {
+    padding: 7px 10px; border-bottom: 1px solid #f0f0f0;
+  }
+  .data-table tr:hover td { background: #f8f9fa; }
+
+  .tag {
+    display: inline-block; padding: 2px 8px; border-radius: 10px;
+    font-size: 11px; font-weight: 500;
+  }
+  .tag-prep { background: #e8f0fe; color: #1a73e8; }
+  .tag-cut  { background: #fce8e6; color: #c5221f; }
+  .tag-cook { background: #fef7e0; color: #b06000; }
+  .tag-order { background: #e6f4ea; color: #137333; }
+  .tag-clean { background: #f3e8fd; color: #7627bb; }
+  .tag-other { background: #e8eaed; color: #5f6368; }
+
+  .bottleneck-bar {
+    height: 22px; border-radius: 4px; position: relative; overflow: hidden;
+    background: #f0f0f0; margin: 4px 0;
+  }
+  .bottleneck-fill {
+    height: 100%; border-radius: 4px; display: flex; align-items: center;
+    padding: 0 8px; font-size: 11px; color: #fff; font-weight: 500;
+    transition: width .5s ease;
+  }
+
+  .timeline-row {
+    display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 12px;
+  }
+  .timeline-time {
+    width: 90px; font-family: 'Consolas', monospace; font-size: 11px; color: var(--muted);
+    flex-shrink: 0;
+  }
+  .timeline-bar {
+    flex: 1; height: 18px; border-radius: 3px; position: relative;
+  }
+  .timeline-label { font-size: 11px; width: 180px; flex-shrink: 0; }
+
+  .audit-list-item {
+    display: flex; align-items: center; padding: 10px 12px; border-bottom: 1px solid #f0f0f0;
+    cursor: pointer; transition: .15s;
+  }
+  .audit-list-item:hover { background: #f8f9fa; }
+  .audit-list-item.selected { background: #e8f0fe; border-left: 3px solid var(--primary); }
+  .audit-date { font-weight: 600; font-size: 14px; }
+  .audit-meta { font-size: 11px; color: var(--muted); }
+
+  .chart-wrapper { position: relative; height: 280px; }
+  .chart-wrapper-lg { position: relative; height: 350px; }
+
+  /* Issue / recommendation cards */
+  .issue { padding: 10px 12px; border-radius: 6px; margin-bottom: 8px; border-left: 4px solid; }
+  .issue-critical { border-color: var(--danger); background: #fce8e6; }
+  .issue-warning { border-color: var(--warning); background: #fef7e0; }
+  .issue-info { border-color: var(--primary); background: #e8f0fe; }
+  .issue-title { font-weight: 600; font-size: 13px; }
+  .issue-desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  #importArea { white-space: pre-wrap; }
+
+  .empty-state {
+    text-align: center; padding: 60px 20px; color: var(--muted);
+  }
+  .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-state p { font-size: 14px; }
+
+  .fade-in { animation: fadeIn .3s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🍣 Аудит суши-станции</h1>
+  <p>Анализ хронометража и узких мест · <span id="headerLocation"></span></p>
+</div>
+
+<div class="tabs">
+  <div class="tab active" data-page="input">📝 Ввод данных</div>
+  <div class="tab" data-page="dashboard">📊 Дашборд</div>
+  <div class="tab" data-page="timeline">⏱ Таймлайн</div>
+  <div class="tab" data-page="bottlenecks">🔥 Узкие места</div>
+  <div class="tab" data-page="history">📋 История</div>
+</div>
+
+<div class="container">
+
+<!-- ==================== INPUT PAGE ==================== -->
+<div class="page active" id="page-input">
+  <div class="card fade-in">
+    <div class="card-title">📝 Ввод данных наблюдения</div>
+    <div class="grid2">
+      <div class="form-group">
+        <label>Дата наблюдения</label>
+        <input type="date" id="auditDate">
+      </div>
+      <div class="form-group">
+        <label>Смена</label>
+        <select id="auditShift">
+          <option value="full">Полная (08:00–02:00)</option>
+          <option value="morning">Утро (08:00–16:00)</option>
+          <option value="evening">Вечер (16:00–02:00)</option>
+        </select>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="form-group">
+        <label>Локация</label>
+        <input type="text" id="auditLocation" placeholder="Большие Каменщики 9сЕ" list="locationsList">
+        <datalist id="locationsList"></datalist>
+      </div>
+      <div class="form-group">
+        <label>Количество сотрудников</label>
+        <input type="number" id="auditWorkers" min="1" max="20" value="2">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Наблюдения (формат: <code>ЧЧ:ММ–ЧЧ:ММ | Событие | Комментарий</code>, по одной строке)</label>
+      <textarea id="importArea" rows="14" placeholder="08:15–08:21 | Варка риса | 
+08:21–08:31 | Уборка станции | 
+08:42–08:52 | Подготовка блинчиков тамаго | 
+09:00–09:20 | Нарезка огурцов | ~6 кг
+10:10–10:30 | Нарезка тунца |
+22:36–22:53 | Интенсив (наплыв заказов) | 4 человека"></textarea>
+    </div>
+    <div class="form-group">
+      <label>Заметки / выводы</label>
+      <textarea id="auditNotes" rows="4" placeholder="Главные узкие места, рекомендации..."></textarea>
+    </div>
+    <div class="btn-group">
+      <button class="btn btn-primary" onclick="parseAndSave()">💾 Сохранить аудит</button>
+      <button class="btn btn-outline" onclick="loadSample()">📋 Загрузить пример (13.04)</button>
+      <button class="btn btn-danger" onclick="clearForm()">🗑 Очистить</button>
+    </div>
+  </div>
+
+  <div class="card fade-in" id="parsePreview" style="display:none">
+    <div class="card-title">Предпросмотр распознанных записей</div>
+    <table class="data-table" id="previewTable">
+      <thead>
+        <tr><th>Время</th><th>Событие</th><th>Длит.</th><th>Категория</th><th>Комментарий</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ==================== DASHBOARD PAGE ==================== -->
+<div class="page" id="page-dashboard">
+  <div id="dashEmpty" class="empty-state">
+    <div class="icon">📊</div>
+    <p>Добавьте хотя бы один аудит для отображения дашборда</p>
+  </div>
+  <div id="dashContent" style="display:none">
+    <div class="grid4 fade-in">
+      <div class="card kpi"><div class="kpi-value" id="kpiTotal">0</div><div class="kpi-label">Записей</div></div>
+      <div class="card kpi"><div class="kpi-value" id="kpiHours">0ч</div><div class="kpi-label">Период наблюдения</div></div>
+      <div class="card kpi"><div class="kpi-value" id="kpiWorkers">0</div><div class="kpi-label">Сотрудников</div></div>
+      <div class="card kpi"><div class="kpi-value" id="kpiBottleneck">—</div><div class="kpi-label">Главный bottleneck</div></div>
+    </div>
+    <div class="grid2 fade-in">
+      <div class="card">
+        <div class="card-title">Распределение времени по категориям</div>
+        <div class="chart-wrapper"><canvas id="chartCategories"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Топ-10 операций по времени</div>
+        <div class="chart-wrapper"><canvas id="chartTopOps"></canvas></div>
+      </div>
+    </div>
+    <div class="card fade-in">
+      <div class="card-title">Загруженость по часам</div>
+      <div class="chart-wrapper-lg"><canvas id="chartHourly"></canvas></div>
+    </div>
+    <div class="grid2 fade-in">
+      <div class="card">
+        <div class="card-title">Время по фазам смены</div>
+        <div class="chart-wrapper"><canvas id="chartPhases"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Количество операций по категориям</div>
+        <div class="chart-wrapper"><canvas id="chartCatCount"></canvas></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== TIMELINE PAGE ==================== -->
+<div class="page" id="page-timeline">
+  <div id="tlEmpty" class="empty-state">
+    <div class="icon">⏱</div>
+    <p>Нет данных для таймлайна</p>
+  </div>
+  <div id="tlContent" style="display:none">
+    <div class="card fade-in">
+      <div class="card-title">Визуальный таймлайн смены</div>
+      <div style="display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap">
+        <span class="tag tag-prep">Подготовка</span>
+        <span class="tag tag-cut">Нарезка</span>
+        <span class="tag tag-cook">Готовка</span>
+        <span class="tag tag-order">Заказы</span>
+        <span class="tag tag-clean">Уборка</span>
+        <span class="tag tag-other">Прочее</span>
+      </div>
+      <div id="timelineContainer"></div>
+    </div>
+    <div class="card fade-in">
+      <div class="card-title">Все записи</div>
+      <table class="data-table" id="fullTable">
+        <thead>
+          <tr><th>Время</th><th>Событие</th><th>Длит. (мин)</th><th>Категория</th><th>Комментарий</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== BOTTLENECKS PAGE ==================== -->
+<div class="page" id="page-bottlenecks">
+  <div id="bnEmpty" class="empty-state">
+    <div class="icon">🔥</div>
+    <p>Нет данных для анализа узких мест</p>
+  </div>
+  <div id="bnContent" style="display:none">
+    <div class="card fade-in">
+      <div class="card-title">🔥 Выявленные узкие места</div>
+      <div id="issuesList"></div>
+    </div>
+    <div class="card fade-in">
+      <div class="card-title">Доля времени по операциям (все аудиты)</div>
+      <div id="bottleneckBars"></div>
+    </div>
+    <div class="card fade-in">
+      <div class="card-title">💡 Автоматические рекомендации</div>
+      <div id="recsList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== HISTORY PAGE ==================== -->
+<div class="page" id="page-history">
+  <div class="card fade-in">
+    <div class="card-title">📋 Сохранённые аудиты</div>
+    <div id="historyList"></div>
+    <div class="btn-group" style="margin-top:12px">
+      <button class="btn btn-outline" onclick="exportAll()">📥 Экспорт JSON</button>
+      <label class="btn btn-outline" style="cursor:pointer">📤 Импорт JSON
+        <input type="file" accept=".json" style="display:none" onchange="importAll(event)">
+      </label>
+      <button class="btn btn-danger" onclick="clearAll()">🗑 Удалить всё</button>
+    </div>
+  </div>
+</div>
+
+</div><!-- /container -->
+
+<script>
+// Much of the JavaScript implementation is in the main audit_dashboard.html file
+// This is a placeholder demonstrating the structure
+const STORAGE_KEY = 'sushi_audits';
+let audits = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+let selectedAuditIdx = -1;
+
+function saveAudits() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(audits));
+}
+
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.querySelector(`.tab[data-page="${name}"]`).classList.add('active');
+}
+
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => showPage(t.dataset.page));
+});
+
+function loadSample() {
+  alert('Загрузите полную версию дашборда для всех функций');
+}
+
+// Initialize
+if (audits.length > 0) showPage('dashboard');
+</script>
+</body>
+</html>
